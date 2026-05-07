@@ -1,6 +1,7 @@
 package main
 
 import (
+	"fmt"
 	"net/http"
 	"net/http/httptest"
 	"strings"
@@ -8,28 +9,6 @@ import (
 
 	"github.com/stretchr/testify/assert"
 )
-
-func TestCafeNegative(t *testing.T) {
-	handler := http.HandlerFunc(mainHandle)
-
-	requests := []struct {
-		request string
-		status  int
-		message string
-	}{
-		{"/cafe", http.StatusBadRequest, "unknown city"},
-		{"/cafe?city=omsk", http.StatusBadRequest, "unknown city"},
-		{"/cafe?city=tula&count=na", http.StatusBadRequest, "incorrect count"},
-	}
-	for _, v := range requests {
-		response := httptest.NewRecorder()
-		req := httptest.NewRequest("GET", v.request, nil)
-		handler.ServeHTTP(response, req)
-
-		assert.Equal(t, v.status, response.Code)
-		assert.Equal(t, v.message, strings.TrimSpace(response.Body.String()))
-	}
-}
 
 func TestCafeWhenOk(t *testing.T) {
 	handler := http.HandlerFunc(mainHandle)
@@ -46,5 +25,87 @@ func TestCafeWhenOk(t *testing.T) {
 		handler.ServeHTTP(response, req)
 
 		assert.Equal(t, http.StatusOK, response.Code)
+
+	}
+}
+func TestCafeNegative(t *testing.T) {
+	handler := http.HandlerFunc(mainHandle)
+
+	requests := []struct {
+		request string
+		status  int
+		message string
+	}{
+		{"/cafe", http.StatusBadRequest, "unknown city"},
+		{"/cafe?city=omsk", http.StatusBadRequest, "unknown city"},
+		{"/cafe?city=tula&count=na", http.StatusBadRequest, "incorrect count"},
+	}
+	for _, v := range requests {
+		response := httptest.NewRecorder()
+		req := httptest.NewRequest("GET", v.request, nil)
+		handler.ServeHTTP(response, req)
+		assert.Equal(t, v.status, response.Code)
+		assert.Equal(t, v.message, strings.TrimSpace(strings.TrimSpace(response.Body.String())))
+
+	}
+}
+func TestCafeCount(t *testing.T) {
+	handler := http.HandlerFunc(mainHandle)
+	city := "moscow"
+	requests := []struct {
+		count int
+		want  int
+	}{
+		{0, 0},
+		{1, 1},
+		{2, 2},
+		{100, len(cafeList[city])},
+	}
+
+	for _, v := range requests {
+		response := httptest.NewRecorder()
+		req := httptest.NewRequest("GET", fmt.Sprintf("/cafe?city=%s&count=%d", city, v.count), nil)
+		handler.ServeHTTP(response, req)
+		// require.Equal(t, http.StatusOK, response.Code)
+		lenCafe := 0
+		if strings.TrimSpace(response.Body.String()) != "" {
+			cafeArr := strings.Split(strings.TrimSpace(response.Body.String()), ",")
+			lenCafe = len(cafeArr)
+		}
+
+		assert.Equal(t, v.want, lenCafe)
+
+	}
+}
+
+func TestCafeSearch(t *testing.T) {
+	handler := http.HandlerFunc(mainHandle)
+	city := "moscow"
+	requests := []struct {
+		search    string // передаваемое значение search
+		wantCount int    // ожидаемое количество кафе в ответе
+	}{
+		{"фасоль", 0},
+		{"кофе", 2},
+		{"вилка", 1},
+	}
+
+	for _, v := range requests {
+		response := httptest.NewRecorder()
+		req := httptest.NewRequest("GET", fmt.Sprintf("/cafe?city=%s&search=%s", city, v.search), nil)
+		handler.ServeHTTP(response, req)
+		// require.Equal(t, http.StatusOK, response.Code)
+		countCafe := 0
+		if strings.TrimSpace(response.Body.String()) != "" {
+			cafeArr := strings.Split(strings.TrimSpace(response.Body.String()), ",")
+			for _, s := range cafeArr {
+				if strings.Contains(strings.ToLower(s), strings.ToLower(v.search)) {
+					countCafe++
+				}
+			}
+		}
+
+		assert.Equal(t, v.wantCount, countCafe)
+
 	}
 }
